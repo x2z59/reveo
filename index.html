@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="auto">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rêvéo · Raconte tes rêves</title>
+  <meta name="description" content="Rêvéo — un mini réseau social pour raconter ses rêves, partager en public ou en privé, et discuter." />
+  <style>
+    /* --- Design tokens --------------------------------------------------- */
+    :root {
+      --radius: 16px;
+      --shadow-1: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.08);
+      --shadow-2: 0 8px 24px rgba(0,0,0,.18);
+
+      /* Light theme */
+      --bg: #f6f8ff;
+      --surface: #ffffff;
+      --elev: #ffffff;
+      --text: #0b1225;
+      --muted: #50608c;
+      --soft: #e7edff;
+      --line: #dde5ff;
+      --accent: #3b82f6; /* bleu */
+      --accent-ink: #ffffff;
+      --accent-ghost: rgba(59,130,246,.12);
+      --gradient: radial-gradient(1200px 600px at 80% -10%, rgba(59,130,246,.25), transparent),
+                  radial-gradient(900px 500px at -10% -20%, rgba(14,165,233,.18), transparent),
+                  linear-gradient(180deg, #f8fbff 0%, #eef4ff 60%, #eaf0ff 100%);
+      --ok: #22c55e;
+      --danger: #ef4444;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0a1022;
+      --surface: #0f1730;
+      --elev: #131d3d;
+      --text: #edf1ff;
+      --muted: #9fb2ff;
+      --soft: #0d1b3c;
+      --line: #1c2a55;
+      --accent: #60a5fa;
+      --accent-ink: #0a1022;
+      --accent-ghost: rgba(96,165,250,.18);
+      --gradient: radial-gradient(1200px 600px at 80% -10%, rgba(59,130,246,.35), transparent),
+                  radial-gradient(900px 500px at -10% -20%, rgba(14,165,233,.25), transparent),
+                  linear-gradient(180deg, #0a1022 0%, #0b1228 60%, #0c1330 100%);
+    }
+
+    /* --- Base ------------------------------------------------------------ */
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font: 500 16px/1.5 system-ui, -apple-system, Segoe UI, Roboto, Inter, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+      color: var(--text);
+      background: var(--gradient), var(--bg);
+      background-attachment: fixed;
+      letter-spacing: .2px;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    img { max-width: 100%; display: block; }
+    button, input, textarea, select { font: inherit; color: inherit; }
+
+    .hidden { display: none !important; }
+
+    .container { width: min(1100px, 92vw); margin: 0 auto; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-1);
+      transition: transform .18s ease, box-shadow .18s ease;
+    }
+    .card:hover { transform: translateY(-2px); box-shadow: var(--shadow-2); }
+
+    .elev { background: var(--elev); box-shadow: var(--shadow-2); }
+
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+    /* Motion safety */
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; transition: none !important; }
+    }
+
+    /* --- Header / Nav ---------------------------------------------------- */
+    header { position: sticky; top: 0; z-index: 50; backdrop-filter: saturate(160%) blur(8px); background: color-mix(in oklab, var(--bg) 85%, transparent); border-bottom: 1px solid var(--line); }
+    .nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; }
+    .brand { display: flex; gap: 10px; align-items: center; }
+    .brand .logo { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: var(--accent-ink); background: radial-gradient(70% 70% at 20% 20%, rgba(255,255,255,.4), transparent), var(--accent); box-shadow: 0 10px 20px var(--accent-ghost); }
+    .brand strong { font-weight: 800; letter-spacing: .3px; }
+
+    nav ul { display: flex; gap: 18px; padding: 0; margin: 0; list-style: none; }
+    nav a { font-weight: 600; opacity: .9; }
+
+    .actions { display: flex; gap: 10px; align-items: center; }
+    .btn { cursor: pointer; border: 1px solid var(--line); background: var(--surface); padding: 10px 14px; border-radius: 12px; font-weight: 700; transition: transform .15s ease, background .15s ease; }
+    .btn:hover { transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+    .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent) 60%, #0000); }
+    .btn.ghost { background: color-mix(in oklab, var(--accent) 10%, transparent); border-color: transparent; }
+    .btn.success { background: color-mix(in oklab, var(--ok) 15%, transparent); border-color: transparent; }
+
+    .icon-btn { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; transition: transform .18s ease, background .18s ease; }
+    .icon-btn:hover { transform: translateY(-1px); }
+
+    /* Burger */
+    .burger { display: none; font-size: 20px; }
+    .burger[aria-expanded="true"] { transform: rotate(90deg); }
+    .mobile-nav { display: none; }
+    .mobile-sheet { padding: 12px; display: none; }
+    .mobile-sheet.open { display: block; animation: sheet-in .2s ease-out; }
+
+    @keyframes sheet-in { from { opacity: 0; transform: translateY(-8px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+    @media (max-width: 860px) {
+      nav { display: none; }
+      .burger { display: inline-grid; }
+      .mobile-nav { display: block; position: fixed; inset: 64px 16px auto 16px; z-index: 40; }
+      .mobile-sheet .row { display: flex; flex-wrap: wrap; gap: 12px; }
+      .mobile-sheet a, .mobile-sheet button { flex: 1 0 calc(50% - 6px); }
+    }
+
+    /* --- Auth Gate ------------------------------------------------------- */
+    .gate-backdrop { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: linear-gradient(180deg, rgba(10,16,34,.85), rgba(10,16,34,.65)); backdrop-filter: blur(6px) saturate(140%); padding: 24px; }
+    .gate-card { width: min(480px, 92vw); padding: 18px; }
+    .gate-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .tabs-auth { display: grid; grid-auto-flow: column; gap: 8px; margin-top: 8px; }
+    .tabs-auth .tab { text-align: center; }
+    .error { color: var(--danger); font-size: 13px; min-height: 18px; }
+
+    /* --- Hero ------------------------------------------------------------ */
+    .hero { padding: clamp(36px, 7vw, 72px) 0; }
+    .hero-grid { display: grid; grid-template-columns: 1.2fr .8fr; gap: 24px; align-items: center; }
+    .hero h1 { font-size: clamp(28px, 5vw, 44px); line-height: 1.1; margin: 0 0 12px; }
+    .hero p { margin: 0 0 24px; color: var(--muted); }
+    .hero-visual { aspect-ratio: 4/3; border-radius: 22px; overflow: hidden; }
+    .hero-visual svg { animation: float 6s ease-in-out infinite; }
+    @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+    @media (max-width: 900px) { .hero-grid { grid-template-columns: 1fr; } }
+
+    .pill { display: inline-flex; gap: 8px; align-items: center; padding: 6px 10px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); font-weight: 700; font-size: 13px; }
+
+    .sparkle { background: radial-gradient(16px 16px at 30% 30%, rgba(255,255,255,.6), transparent 60%), radial-gradient(28px 28px at 70% 20%, rgba(255,255,255,.4), transparent 60%), linear-gradient(135deg, color-mix(in oklab, var(--accent) 28%, transparent), transparent); }
+
+    /* --- Sections -------------------------------------------------------- */
+    section { padding: clamp(24px, 5vw, 40px) 0; }
+    .section-title { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 16px; }
+    .section-title h2 { margin: 0; font-size: clamp(20px, 3.2vw, 28px); }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    @media (max-width: 900px) { .grid-3 { grid-template-columns: 1fr; } }
+
+    .feature { padding: 18px; }
+    .feature h3 { margin: 6px 0 6px; }
+    .feature p { margin: 0; color: var(--muted); }
+
+    /* --- Composer -------------------------------------------------------- */
+    form.composer { display: grid; gap: 12px; padding: 16px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 700px) { .row { grid-template-columns: 1fr; } }
+
+    label { font-weight: 700; font-size: 13px; opacity: .9; }
+    input[type="text"], input[type="datetime-local"], input[type="email"], input[type="password"], textarea, select, input[type="file"] { width: 100%; padding: 12px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; outline: none; }
+    textarea { resize: vertical; min-height: 120px; }
+
+    .hint { color: var(--muted); font-size: 12px; }
+
+    .choices { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .chip { padding: 6px 10px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); font-weight: 700; font-size: 12px; }
+
+    /* --- Feed ------------------------------------------------------------ */
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+    .tabs { display: flex; gap: 8px; }
+    .tab { padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font-weight: 700; cursor: pointer; transition: background .15s ease, transform .15s ease; }
+    .tab:hover { transform: translateY(-1px); }
+    .tab.active { background: var(--accent); color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent) 60%, #0000); }
+
+    .feed { padding: 12px; display: grid; gap: 12px; }
+    .post { padding: 14px; display: grid; gap: 10px; animation: fadeSlide .25s ease both; }
+    @keyframes fadeSlide { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+    .post header { position: static; backdrop-filter: none; background: transparent; border-bottom: none; padding: 0; }
+    .post .meta { display: flex; gap: 10px; align-items: center; color: var(--muted); font-size: 13px; }
+    .badge { padding: 4px 8px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); font-weight: 800; font-size: 11px; }
+    .badge.public { background: color-mix(in oklab, var(--accent) 12%, transparent); border-color: transparent; }
+
+    /* --- DM mini widget -------------------------------------------------- */
+    .dm { padding: 16px; display: grid; gap: 10px; }
+    .dm-thread { height: 220px; overflow: auto; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+    .bubble { max-width: 70%; padding: 8px 12px; margin: 6px 0; border-radius: 14px; }
+    .bubble.me { margin-left: auto; background: var(--accent); color: var(--accent-ink); }
+    .bubble.them { background: var(--soft); }
+
+    /* --- Footer ---------------------------------------------------------- */
+    footer { padding: 40px 0; color: var(--muted); text-align: center; }
+
+    /* --- Utility --------------------------------------------------------- */
+    .flex { display: flex; gap: 10px; align-items: center; }
+    .grow { flex: 1; }
+    .right { margin-left: auto; }
+  </style>
+</head>
+<body>
+  <!-- Header / Navbar -->
+  <header>
+    <div class="container nav">
+      <a href="#top" class="brand" aria-label="Rêvéo — accueil">
+        <div class="logo" aria-hidden="true">✨</div>
+        <strong>Rêvéo</strong>
+      </a>
+      <nav aria-label="Navigation principale">
+        <ul>
+          <li><a href="#decouvrir">Découvrir</a></li>
+          <li><a href="#publier">Publier</a></li>
+          <li><a href="#messages">Messages</a></li>
+          <li><a href="#apropos">À propos</a></li>
+        </ul>
+      </nav>
+      <div class="actions">
+        <button id="themeToggle" class="icon-btn" aria-label="Basculer jour/nuit" title="Jour / Nuit">
+          <span id="themeIcon" aria-hidden="true">🌙</span>
+        </button>
+        <button id="authOpen" class="btn">Se connecter</button>
+        <button id="openComposer" class="btn primary">Partager un rêve</button>
+        <button id="burger" class="icon-btn burger" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="mobileMenu">≡</button>
+      </div>
+    </div>
+    <div class="container mobile-nav">
+      <div id="mobileMenu" class="mobile-sheet card">
+        <div class="row">
+          <a class="btn ghost" href="#decouvrir">Découvrir</a>
+          <a class="btn ghost" href="#publier">Publier</a>
+          <a class="btn ghost" href="#public">Fil public</a>
+          <a class="btn ghost" href="#journal">Journal privé</a>
+          <a class="btn ghost" href="#messages">Chat public</a>
+          <a class="btn ghost" href="#apropos">À propos</a>
+          <button class="btn" id="mobileTheme">Thème jour/nuit</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Auth Gate (mandatory) -->
+  <div id="authGate" class="gate-backdrop">
+    <div class="card gate-card">
+      <div class="gate-header">
+        <div class="brand"><div class="logo" aria-hidden="true">✨</div><strong>Rêvéo</strong></div>
+      </div>
+      <h3 style="margin:8px 0 4px">Connexion requise</h3>
+      <p class="hint">Crée un compte ou connecte‑toi pour utiliser l’application (publication, journal privé, chat).</p>
+      <div class="tabs-auth">
+        <button id="tabSignIn" class="tab active">Connexion</button>
+        <button id="tabSignUp" class="tab">Inscription</button>
+      </div>
+      <form id="signInForm" class="composer" autocomplete="off" style="margin-top:8px;">
+        <input id="signinEmail" type="email" placeholder="Email" required>
+        <input id="signinPwd" type="password" placeholder="Mot de passe" required>
+        <div class="error" id="signinErr"></div>
+        <div class="flex">
+          <button type="button" id="googleBtn" class="btn grow">Continuer avec Google</button>
+          <button class="btn primary right" type="submit">Se connecter</button>
+        </div>
+        <a href="#" id="resetPwd" class="hint">Mot de passe oublié ?</a>
+      </form>
+      <form id="signUpForm" class="composer hidden" autocomplete="off" style="margin-top:8px;">
+        <input id="signupDisplay" type="text" placeholder="Pseudo (facultatif)">
+        <input id="signupEmail" type="email" placeholder="Email" required>
+        <input id="signupPwd" type="password" placeholder="Mot de passe (min 6)" minlength="6" required>
+        <div class="error" id="signupErr"></div>
+        <div class="flex">
+          <span class="grow"></span>
+          <button class="btn primary right" type="submit">Créer le compte</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero container">
+      <div class="hero-grid">
+        <div>
+          <span class="pill sparkle">Raconte tes rêves · Public & Privé</span>
+          <h1>Raconte tes rêves, inspire le monde.</h1>
+          <p>Un espace doux, en bleu et nuit, pour publier tes songes, choisir qui peut les voir, et échanger en privé avec d'autres onironautes.</p>
+          <div class="flex">
+            <a class="btn primary" href="#publier">Publier un rêve</a>
+            <a class="btn" href="#decouvrir">Découvrir la communauté</a>
+          </div>
+        </div>
+        <div class="hero-visual card elev" aria-hidden="true">
+          <svg viewBox="0 0 800 600" width="100%" height="100%" role="img" aria-label="Illustration onirique">
+            <defs>
+              <linearGradient id="g1" x1="0" x2="1" y1="0" y2="1">
+                <stop offset="0%" stop-color="var(--accent)" stop-opacity=".9"/>
+                <stop offset="100%" stop-color="#14b8a6" stop-opacity=".6"/>
+              </linearGradient>
+            </defs>
+            <rect width="800" height="600" fill="url(#g1)" opacity=".15"/>
+            <g opacity=".85">
+              <circle cx="640" cy="120" r="46" fill="var(--accent)" />
+              <circle cx="120" cy="460" r="10" fill="var(--accent)" opacity=".6" />
+              <circle cx="240" cy="380" r="6" fill="#a5b4fc" />
+              <circle cx="700" cy="300" r="8" fill="#93c5fd" />
+              <circle cx="440" cy="520" r="5" fill="#60a5fa" />
+            </g>
+            <g>
+              <path d="M80 480 C 200 420, 300 520, 420 480 S 640 520, 740 470" fill="none" stroke="#99f6e4" stroke-width="2" opacity=".4"/>
+              <path d="M120 420 C 180 380, 320 420, 380 400 S 620 420, 700 380" fill="none" stroke="#93c5fd" stroke-width="2" opacity=".4"/>
+            </g>
+            <text x="44" y="84" font-size="28" fill="currentColor" opacity=".9">Partage tes songes ✨</text>
+            <rect x="44" y="110" width="480" height="120" rx="14" fill="white" opacity=".8"/>
+            <rect x="56" y="124" width="456" height="20" rx="8" fill="#dbeafe"/>
+            <rect x="56" y="152" width="300" height="14" rx="7" fill="#bfdbfe"/>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section id="decouvrir" class="container">
+      <div class="section-title">
+        <h2>Ce que tu peux faire</h2>
+        <span class="hint">Compte requis · Firebase pour l'auth, le fil public, le journal privé et le chat.</span>
+      </div>
+      <div class="grid-3">
+        <article class="feature card">
+          <div class="pill">📝 Partager</div>
+          <h3>Raconte tes rêves</h3>
+          <p>Publie des fragments, des récits ou des symboles. Ajoute une date, une humeur et des tags pour t'y retrouver.</p>
+        </article>
+        <article class="feature card">
+          <div class="pill">🔒 Contrôler</div>
+          <h3>Public ou privé</h3>
+          <p>Choisis la visibilité de chaque rêve. Garde-le pour toi, partage à quelques proches, ou ouvre-le à tous.</p>
+        </article>
+        <article class="feature card">
+          <div class="pill">💬 Discuter</div>
+          <h3>Chat public</h3>
+          <p>Un salon ouvert en temps réel pour échanger autour des rêves, propulsé par Firebase.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Composer -->
+    <section id="publier" class="container">
+      <div class="section-title">
+        <h2>Publier un rêve</h2>
+        <button class="btn" id="fillSample">Remplir un exemple</button>
+      </div>
+      <form id="composer" class="composer card" autocomplete="off">
+        <div class="row">
+          <div>
+            <label for="title">Titre</label>
+            <input id="title" name="title" type="text" placeholder="Ex. Escalier infini sous la lune" required />
+          </div>
+          <div>
+            <label for="when">Quand</label>
+            <input id="when" name="when" type="datetime-local" />
+          </div>
+        </div>
+        <div>
+          <label for="content">Récit</label>
+          <textarea id="content" name="content" placeholder="Raconte ce que tu as vu, ressenti, compris…" required></textarea>
+        </div>
+        <div class="row">
+          <div>
+            <label for="visibility">Visibilité</label>
+            <select id="visibility" name="visibility">
+              <option value="public">Public</option>
+              <option value="private">Privé (toi seulement)</option>
+            </select>
+          </div>
+          <div>
+            <label for="mood">Humeur</label>
+            <select id="mood" name="mood">
+              <option>Étrange</option>
+              <option>Épique</option>
+              <option>Apaisant</option>
+              <option>Angoissant</option>
+              <option>Drôle</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label for="tags">Tags</label>
+            <input id="tags" name="tags" type="text" placeholder="lune, escalier, océan" />
+            <div class="hint">Sépare les tags par des virgules.</div>
+          </div>
+          <div>
+            <label for="cover">Image (facultatif)</label>
+            <input id="cover" name="cover" type="file" accept="image/*" />
+            <div class="hint">L'image est envoyée sur Firebase Storage (ou stockée localement si hors‑ligne).</div>
+          </div>
+        </div>
+        <div class="flex">
+          <button class="btn" type="reset">Effacer</button>
+          <button class="btn primary right" type="submit">Publier</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Feed -->
+    <!-- Public Feed -->
+    <section id="public" class="container" aria-live="polite">
+      <div class="card">
+        <div class="toolbar">
+          <div class="tabs" role="tablist" aria-label="Section publique">
+            <strong>Fil public</strong>
+          </div>
+          <div class="flex">
+            <input id="searchPublic" type="text" placeholder="Rechercher dans le public…" />
+          </div>
+        </div>
+        <div id="feedPublic" class="feed" aria-label="Fil des rêves publics"></div>
+      </div>
+    </section>
+
+    <!-- Private Journal -->
+    <section id="journal" class="container" aria-live="polite">
+      <div class="card">
+        <div class="toolbar">
+          <div class="tabs" role="tablist" aria-label="Section privée">
+            <strong>Journal privé</strong>
+          </div>
+          <div class="flex">
+            <input id="searchPrivate" type="text" placeholder="Rechercher dans ton journal…" />
+          </div>
+        </div>
+        <div id="feedPrivate" class="feed" aria-label="Journal privé"></div>
+      </div>
+    </section>
+
+    <!-- Messages -->
+    <section id="messages" class="container">
+      <div class="section-title">
+        <h2>Chat public (Firebase)</h2>
+        <span class="hint">Messages publics en temps réel via Firebase.</span>
+      </div>
+      <div class="card dm">
+        <div id="dmThread" class="dm-thread" aria-label="Fil de messages"></div>
+        <form id="dmForm" class="flex" autocomplete="off">
+          <input class="grow" id="dmInput" type="text" placeholder="Écris un message public…" required />
+          <button class="btn primary" type="submit">Envoyer</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- A propos -->
+    <section id="apropos" class="container">
+      <div class="section-title">
+        <h2>À propos</h2>
+      </div>
+      <div class="card" style="padding:16px">
+        <p>Cette page est une maquette fonctionnelle connectée à Firebase : Firestore pour le fil et le chat public, Storage pour les images, Analytics optionnel. Thème jour/nuit, accent bleu, responsive, menu burger, formulaire complet, fil avec recherche et filtres, et chat public en temps réel.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="container">
+    <p>© <span id="year"></span> Rêvéo · Fait avec un brin d'onirisme.</p>
+  </footer>
+
+  <script type="module">
+    // ---------- Utilities -------------------------------------------------
+    const $ = (sel, ctx = document) => ctx.querySelector(sel);
+    const $$ = (sel, ctx = document) => Array.from(ctx.querySelectorAll(sel));
+    const store = {
+      get(key, fallback) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; } },
+      set(key, value) { localStorage.setItem(key, JSON.stringify(value)); }
+    };
+    const fmtDate = (iso) => { if (!iso) return "—"; try { return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }); } catch { return iso; } };
+    const escapeHTML = (s) => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
+    const toDataUrl = (file) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+
+    // ---------- PWA (Android/iOS install) --------------------------------
+    (function setupPWA(){
+      try {
+        const manifest = { name: "Rêvéo", short_name: "Rêvéo", start_url: ".", display: "standalone", background_color: "#0a1022", theme_color: "#3b82f6", icons: [{ src: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="%2360a5fa"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-family="sans-serif" font-size="72" fill="white">✨</text></svg>', sizes: 'any', type: 'image/svg+xml', purpose: 'maskable any' }] };
+        const link = document.createElement('link'); link.rel = 'manifest'; link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], {type:'application/json'})); document.head.appendChild(link);
+        const meta1 = document.createElement('meta'); meta1.setAttribute('name','apple-mobile-web-app-capable'); meta1.setAttribute('content','yes'); document.head.appendChild(meta1);
+        const meta2 = document.createElement('meta'); meta2.setAttribute('name','theme-color'); meta2.setAttribute('content','#3b82f6'); document.head.appendChild(meta2);
+        if ('serviceWorker' in navigator) {
+          const swCode = `self.addEventListener('install',e=>e.waitUntil(caches.open('reveo-v1').then(c=>c.addAll(['./']))));self.addEventListener('fetch',e=>e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request))))`;
+          const swUrl = URL.createObjectURL(new Blob([swCode],{type:'text/javascript'}));
+          navigator.serviceWorker.register(swUrl);
+        }
+      } catch(e){ console.warn('PWA setup skipped', e); }
+    })();
+
+    // ---------- Theme & Burger -------------------------------------------
+    const THEME_KEY = 'reveo-theme';
+    const applyTheme = (mode) => {
+      const root = document.documentElement;
+      if (mode === 'dark') root.setAttribute('data-theme', 'dark');
+      else if (mode === 'light') root.setAttribute('data-theme', 'light');
+      else root.setAttribute('data-theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      store.set(THEME_KEY, mode);
+      $('#themeIcon').textContent = root.getAttribute('data-theme') === 'dark' ? '☀️' : '🌙';
+    };
+    applyTheme(store.get(THEME_KEY, 'auto'));
+    $('#themeToggle').addEventListener('click', () => { const cur = document.documentElement.getAttribute('data-theme'); applyTheme(cur === 'dark' ? 'light' : 'dark'); });
+    const burger = $('#burger'); const mobileMenu = $('#mobileMenu');
+    burger.addEventListener('click', () => { const open = mobileMenu.classList.toggle('open'); burger.setAttribute('aria-expanded', String(open)); });
+    window.addEventListener('click', (e) => { if (!mobileMenu.contains(e.target) && !burger.contains(e.target)) { mobileMenu.classList.remove('open'); burger.setAttribute('aria-expanded','false'); } });
+    $('#mobileTheme')?.addEventListener('click', () => $('#themeToggle').click());
+
+    // ---------- Firebase --------------------------------------------------
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+    import { getAnalytics, isSupported as analyticsSupported } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-analytics.js';
+    import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, updateProfile, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+    import { getFirestore, collection, addDoc, serverTimestamp, onSnapshot, query, orderBy } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+    import { getStorage, ref, uploadBytes, getDownloadURL } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js';
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyB6_zLjw5w07DcH0V3tTwu9XfZw4dfRKbI",
+      authDomain: "dreamshare-78e6f.firebaseapp.com",
+      projectId: "dreamshare-78e6f",
+      storageBucket: "dreamshare-78e6f.firebasestorage.app",
+      messagingSenderId: "35837992368",
+      appId: "1:35837992368:web:fb492a5f7c727279ff0a75",
+      measurementId: "G-MZ59356ZT4"
+    };
+
+    let app, analytics, auth, db, storage, uid = null, userDisplay = null;
+    try {
+      app = initializeApp(firebaseConfig);
+      analyticsSupported().then(ok => { if (ok) analytics = getAnalytics(app); });
+      auth = getAuth(app);
+      db = getFirestore(app);
+      storage = getStorage(app);
+      // Handle OAuth redirect result (iOS/Safari fallback)
+      try { const _res = await getRedirectResult(auth); } catch(_) { }
+    } catch (e) { console.warn('Firebase init error', e); }
+
+    // ---------- Auth UI ---------------------------------------------------
+    const authGate = $('#authGate');
+    const authBtn = $('#authOpen');
+    const tabSignIn = $('#tabSignIn');
+    const tabSignUp = $('#tabSignUp');
+    const signInForm = $('#signInForm');
+    const signUpForm = $('#signUpForm');
+    const signinEmail = $('#signinEmail');
+    const signinPwd = $('#signinPwd');
+    const signupDisplay = $('#signupDisplay');
+    const signupEmail = $('#signupEmail');
+    const signupPwd = $('#signupPwd');
+    const signinErr = $('#signinErr');
+    const signupErr = $('#signupErr');
+    const googleBtn = $('#googleBtn');
+    const resetPwd = $('#resetPwd');
+
+    // Dev helper: warn if running from file:// (not supported by Firebase Auth)
+    if (location.protocol === 'file:') {
+      const msg = 'Firebase Auth ne fonctionne pas en file://. Lance un serveur local (ex: npx http-server) et ouvre http://localhost:PORT. Ajoute ensuite ce domaine aux "Authorized domains".';
+      $('#signinErr').textContent = msg;
+    }
+
+    function setAuthMode(mode){
+      if (mode === 'signup') { signUpForm.classList.remove('hidden'); signInForm.classList.add('hidden'); tabSignUp.classList.add('active'); tabSignIn.classList.remove('active'); }
+      else { signInForm.classList.remove('hidden'); signUpForm.classList.add('hidden'); tabSignIn.classList.add('active'); tabSignUp.classList.remove('active'); }
+      signinErr.textContent = ''; signupErr.textContent = '';
+    }
+    tabSignIn.addEventListener('click', () => setAuthMode('signin'));
+    tabSignUp.addEventListener('click', () => setAuthMode('signup'));
+
+    authBtn.addEventListener('click', async () => {
+      if (auth?.currentUser) { try { await signOut(auth); } catch(e){ console.error(e); } return; }
+      authGate.classList.remove('hidden');
+    });
+
+    signInForm.addEventListener('submit', async (e) => {
+      e.preventDefault(); signinErr.textContent = '';
+      try { await signInWithEmailAndPassword(auth, signinEmail.value, signinPwd.value); }
+      catch (e) {
+        const host = location.hostname || 'votre-domaine';
+        if (e.code === 'auth/unauthorized-domain') {
+          signinErr.textContent = `Domaine non autorisé : ${host}. Ajoute-le dans Firebase → Authentication → Settings → Authorized domains.`;
+        } else {
+          signinErr.textContent = e.message.replace('Firebase:','').trim();
+        }
+      }
+    });
+
+    signUpForm.addEventListener('submit', async (e) => {
+      e.preventDefault(); signupErr.textContent = '';
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, signupEmail.value, signupPwd.value);
+        if (signupDisplay.value) { await updateProfile(cred.user, { displayName: signupDisplay.value }); }
+      } catch (e) { signupErr.textContent = e.message.replace('Firebase:','').trim(); }
+    });
+
+    googleBtn.addEventListener('click', async () => {
+      try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+      catch (e) {
+        const host = location.hostname || 'votre-domaine';
+        if (e.code === 'auth/unauthorized-domain') {
+          $('#signinErr').textContent = `Domaine non autorisé : ${host}. Dans Firebase Console → Authentication → Settings → Authorized domains → Add domain → ${host}. Puis recharge la page.`;
+        } else if (e.code === 'auth/popup-blocked' || e.code === 'auth/popup-closed-by-user') {
+          try { await signInWithRedirect(auth, new GoogleAuthProvider()); }
+          catch (err2) { $('#signinErr').textContent = (err2.message||'Erreur Google').replace('Firebase:','').trim(); }
+        } else {
+          $('#signinErr').textContent = e.message.replace('Firebase:','').trim();
+        }
+      }
+    });
+
+    resetPwd.addEventListener('click', async (e)=>{
+      e.preventDefault(); signinErr.textContent = '';
+      try { if (!signinEmail.value) throw new Error('Entre ton email ci‑dessus.'); await sendPasswordResetEmail(auth, signinEmail.value); signinErr.style.color='var(--ok)'; signinErr.textContent = 'Email de réinitialisation envoyé.'; setTimeout(()=>{ signinErr.style.color='var(--danger)'; }, 3000); }
+      catch (err) { signinErr.textContent = err.message; }
+    });
+
+    onAuthStateChanged(auth, (user) => {
+      uid = user?.uid || null; userDisplay = user?.displayName || (uid ? `Anonyme-${uid.slice(-4)}` : null);
+      if (uid) {
+        authGate.classList.add('hidden');
+        authBtn.textContent = userDisplay + ' · Déconnexion';
+        startPublicFeedListener();
+        startPrivateFeedListener();
+        startChatListener();
+      } else {
+        authGate.classList.remove('hidden');
+        authBtn.textContent = 'Se connecter';
+        stopListeners();
+        clearFeeds();
+      }
+    });
+
+    // ---------- Feeds (public & private) ---------------------------------
+    const FEED_PUBLIC = $('#feedPublic');
+    const FEED_PRIVATE = $('#feedPrivate');
+    const SEARCH_PUBLIC = $('#searchPublic');
+    const SEARCH_PRIVATE = $('#searchPrivate');
+    const COMPOSE_FORM = $('#composer');
+    const OPEN_COMPOSER = $('#openComposer');
+
+    let publicDreams = [];
+    let privateDreams = [];
+    let unsubPublic = null, unsubPrivate = null, unsubChat = null;
+
+    function stopListeners(){
+      if (unsubPublic) unsubPublic(); if (unsubPrivate) unsubPrivate(); if (unsubChat) unsubChat();
+      unsubPublic = unsubPrivate = unsubChat = null;
+    }
+    function clearFeeds(){ FEED_PUBLIC.innerHTML = ''; FEED_PRIVATE.innerHTML = ''; }
+
+    function renderList(targetEl, list, q){
+      targetEl.innerHTML = '';
+      const filtered = list
+        .slice()
+        .sort((a,b)=> (b.createdAt?.toMillis?.()||b.createdAt||0) - (a.createdAt?.toMillis?.()||a.createdAt||0))
+        .filter(d => !q || (d.title||'').toLowerCase().includes(q) || (d.content||'').toLowerCase().includes(q) || (d.tags||[]).join(',').toLowerCase().includes(q));
+      if (!filtered.length) { targetEl.innerHTML = `<div class="post card"><p>Aucun rêve pour l'instant.</p></div>`; return; }
+      for (const d of filtered) {
+        const created = d.createdAt?.toDate ? d.createdAt.toDate() : (d.createdAt ? new Date(d.createdAt) : new Date());
+        const el = document.createElement('article'); el.className='post card';
+        el.innerHTML = `
+          <header class="flex">
+            <div class="pill">${escapeHTML(d.mood||'—')}</div>
+            <div class="meta">· <span>${fmtDate(d.when)}</span></div>
+            <span class="badge right ${d.visibility==='public'?'public':''}">${d.visibility==='public'?'Public':'Privé'}</span>
+          </header>
+          <h3 style="margin:0">${escapeHTML(d.title||'')}</h3>
+          <p style="margin:0">${escapeHTML(d.content||'')}</p>
+          ${d.tags?.length ? `<div class="choices">${d.tags.map(t=>`<span class="chip">#${escapeHTML(t)}</span>`).join('')}</div>` : ''}
+          ${d.cover ? `<img alt="Image du rêve" src="${d.cover}" style="border-radius:12px;border:1px solid var(--line);"/>` : ''}
+          <div class="hint">Ajouté le ${fmtDate(created.toISOString())}${d.author?` · par ${escapeHTML(d.author)}`:''}.</div>`;
+        targetEl.appendChild(el);
+      }
+    }
+
+    function startPublicFeedListener(){
+      try {
+        if (!db) return;
+        if (unsubPublic) unsubPublic();
+        const qFeed = query(collection(db,'dreams_public'), orderBy('createdAt','desc'));
+        unsubPublic = onSnapshot(qFeed, (snap)=>{ publicDreams = snap.docs.map(d=>({ id:d.id, ...d.data(), visibility:'public' })); renderList(FEED_PUBLIC, publicDreams, (SEARCH_PUBLIC.value||'').toLowerCase()); }, console.error);
+      } catch (e){ console.error(e); }
+    }
+    function startPrivateFeedListener(){
+      try {
+        if (!db || !uid) return;
+        if (unsubPrivate) unsubPrivate();
+        const qFeed = query(collection(db,'users', uid, 'dreams_private'), orderBy('createdAt','desc'));
+        unsubPrivate = onSnapshot(qFeed, (snap)=>{ privateDreams = snap.docs.map(d=>({ id:d.id, ...d.data(), visibility:'private' })); renderList(FEED_PRIVATE, privateDreams, (SEARCH_PRIVATE.value||'').toLowerCase()); }, console.error);
+      } catch (e){ console.error(e); }
+    }
+
+    SEARCH_PUBLIC.addEventListener('input', ()=> renderList(FEED_PUBLIC, publicDreams, (SEARCH_PUBLIC.value||'').toLowerCase()));
+    SEARCH_PRIVATE.addEventListener('input', ()=> renderList(FEED_PRIVATE, privateDreams, (SEARCH_PRIVATE.value||'').toLowerCase()));
+
+    OPEN_COMPOSER.addEventListener('click', () => { if (!auth?.currentUser) { authGate.classList.remove('hidden'); return; } window.location.hash = '#publier'; $('#title').focus(); });
+
+    COMPOSE_FORM.addEventListener('submit', async (e) => {
+      e.preventDefault(); if (!auth?.currentUser) { authGate.classList.remove('hidden'); return; }
+      const fd = new FormData(COMPOSE_FORM);
+      const file = fd.get('cover');
+      let coverUrl = null;
+      if (file && file.size && storage && uid) {
+        try { const vis = (fd.get('visibility')||'public'); const path = `covers/${vis}/${uid}/${Date.now()}-${file.name}`; const storageRef = ref(storage, path); await uploadBytes(storageRef, file); coverUrl = await getDownloadURL(storageRef); }
+        catch(err){ console.warn('Upload Storage échoué, fallback dataURL', err); coverUrl = await toDataUrl(file); }
+      } else if (file && file.size) { coverUrl = await toDataUrl(file); }
+
+      const baseDoc = {
+        title: (fd.get('title')||'').toString().trim(),
+        content: (fd.get('content')||'').toString().trim(),
+        when: fd.get('when') || new Date().toISOString(),
+        mood: fd.get('mood') || 'Étrange',
+        tags: (fd.get('tags')||'').toString().split(',').map(s=>s.trim()).filter(Boolean),
+        cover: coverUrl,
+        createdAt: serverTimestamp(),
+        uid,
+        author: userDisplay
+      };
+
+      const vis = (fd.get('visibility')||'public').toString();
+      try {
+        if (vis === 'public') await addDoc(collection(db,'dreams_public'), { ...baseDoc });
+        else await addDoc(collection(db,'users', uid, 'dreams_private'), { ...baseDoc });
+      } catch (err) { console.error(err); }
+
+      COMPOSE_FORM.reset(); window.location.hash = '#top';
+    });
+
+    // ---------- Chat public (Firestore) ----------------------------------
+    const chatThread = $('#dmThread');
+    const chatForm = $('#dmForm');
+    const chatInput = $('#dmInput');
+
+    function renderChat(messages, uid){
+      chatThread.innerHTML = '';
+      for (const m of messages) {
+        const isMe = uid && m.uid === uid; const b = document.createElement('div'); b.className = `bubble ${isMe ? 'me' : 'them'}`;
+        b.innerHTML = `<div style="font-size:12px;color:var(--muted);margin-bottom:4px;">${escapeHTML(m.author || (m.uid?`Anonyme-${m.uid.slice(-4)}`:'Invité'))}</div><div>${escapeHTML(m.text||'')}</div>`;
+        chatThread.appendChild(b);
+      }
+      chatThread.scrollTop = chatThread.scrollHeight;
+    }
+
+    async function seedWelcomeIfEmpty(db){
+      try {
+        await addDoc(collection(db,'publicChat'), { who:'system', author:'Système', text:'Bienvenue sur le chat public de Rêvéo ✨', ts: serverTimestamp() });
+        await addDoc(collection(db,'publicChat'), { who:'system', author:'Système', text:"Partage tes rêves, reste respectueux, pas d’infos perso.", ts: serverTimestamp() });
+      } catch(e){ console.error('Seed failed', e); }
+    }
+
+    function startChatListener(){
+      try {
+        if (!db) return; if (unsubChat) unsubChat();
+        const qChat = query(collection(db,'publicChat'), orderBy('ts'));
+        unsubChat = onSnapshot(qChat, async (snap)=>{ if (snap.empty) { await seedWelcomeIfEmpty(db); return; } const arr = snap.docs.map(d=>({ id:d.id, ...d.data() })); renderChat(arr, uid); }, console.error);
+      } catch(e){ console.error(e); }
+    }
+
+    chatForm.addEventListener('submit', async (e) => {
+      e.preventDefault(); if (!auth?.currentUser) { authGate.classList.remove('hidden'); return; }
+      const text = chatInput.value.trim(); if (!text) return; chatInput.value = '';
+      try { await addDoc(collection(db,'publicChat'), { uid, author: userDisplay, text, ts: serverTimestamp() }); } catch(e){ console.error(e); }
+    });
+
+    // ---------- Footer year ----------------------------------------------
+    $('#year').textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>
